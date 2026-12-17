@@ -513,7 +513,14 @@ fn gradient_inputs(app: &PhotocraftApp) -> (Vec<String>, PanelInputs<Vec<Resolve
     let groups = &app.session.presets().gradients;
     let folders: Vec<Folder> = groups
         .iter()
-        .map(|group| Folder::new(group.name.clone(), group.items.iter().map(|preset| (preset.name.clone(), preset.name.clone())).collect()))
+        .map(|group| {
+            let items = group
+                .items
+                .iter()
+                .map(|preset| (preset.name.clone(), crate::preset_names::preset_label(&group.name, &preset.name)))
+                .collect();
+            Folder::new(group.name.clone(), items).labelled(crate::preset_names::group_label(&group.name))
+        })
         .collect();
     let names = names_of(&folders);
     let stops: Vec<ResolvedGradient> =

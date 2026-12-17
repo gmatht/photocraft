@@ -662,10 +662,10 @@ pub fn gradient_presets(app: &PhotocraftApp) -> Vec<GradientGroup> {
                         let [r, g, b] = resolved(color);
                         ColorStop::new(*at, Srgba::rgb(r, g, b))
                     });
-                    GradientItem::new(preset.name.clone(), GradientStops::new(stops.collect()))
+                    GradientItem::new(crate::preset_names::preset_label(&group.name, &preset.name), GradientStops::new(stops.collect()))
                 })
                 .collect();
-            GradientGroup::new(group.name.clone(), items)
+            GradientGroup::new(crate::preset_names::group_label(&group.name), items)
         })
         .collect()
 }

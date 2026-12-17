@@ -43,6 +43,7 @@ the commit in `craft-i18n.rev`; without it PhotoCraft builds and runs in English
 | ქართული | `ka` | one / other (both count-neutral: `შრე: {n}`) |
 | עברית | `he` | one / two / other (two repeats other) |
 | اردو | `ur` | one / other |
+| فارسی | `fa` | one (0 and 1) / other |
 | Română | `ro` | one / few (0, 2–19, 101–119 …) / other (20–100, 120 …) |
 | Azərbaycanca | `az` | one (1) / other (all other integer counts) |
 
@@ -51,6 +52,11 @@ such as `az-AZ` and `az-Latn-AZ` select it. The catalog includes the existing ca
 dynamic labels, contextual translations and two integer plural forms. Machine-assisted
 drafts have edited core terminology; native-speaker review is pending. See
 [`localization-az.md`](localization-az.md) for terminology, provenance and validation limits.
+
+Persian (`fa`) is registered with a complete menu catalog: every measured key, the catalogs'
+dynamic labels and plural messages. Regional tags such as `fa-IR` select it, and its chrome
+mirrors right to left like Arabic. Its terminology and provenance are in
+[`localization-fa.md`](localization-fa.md); native-speaker review is pending.
 
 Languages registered with `complete_menus` cover the current menu labels, `tl!` literals, blend
 mode names, and generated preference labels. A string a catalog lacks shows in English:

@@ -34,8 +34,8 @@ impl ShapeGradients<'_> {
             .iter()
             .map(|g| {
                 // PLAN: assumed `gradient_ui::stops::of_preset(&GradientPreset, [f32; 4], [f32; 4]) -> GradientStops` (tools-w47).
-                let items = g.items.iter().map(|p| GradientItem::new(p.name.clone(), stops::of_preset(p, fg, bg))).collect();
-                GradientGroup::new(g.name.clone(), items)
+                let items = g.items.iter().map(|p| GradientItem::new(crate::preset_names::preset_label(&g.name, &p.name), stops::of_preset(p, fg, bg))).collect();
+                GradientGroup::new(crate::preset_names::group_label(&g.name), items)
             })
             .collect()
     }

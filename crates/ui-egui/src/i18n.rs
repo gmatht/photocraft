@@ -89,7 +89,7 @@ pub struct LangInfo {
 pub use craft::i18n::Direction as Dir;
 
 /// How many languages [`LANGUAGES`] lists.
-const LANGUAGE_COUNT: usize = 35;
+const LANGUAGE_COUNT: usize = 36;
 
 /// The registry. English first: it is the fallback and the source language. Plural forms follow
 /// each language's CLDR rules (the craft-i18n crate).
@@ -152,6 +152,9 @@ pub static LANGUAGES: [LangInfo; LANGUAGE_COUNT] = [
     LangInfo { code: "he", complete_menus: true },
     // Urdu; written right to left like Arabic (`Lang::dir`).
     LangInfo { code: "ur", complete_menus: true },
+    // Persian (Farsi); `fa-IR` and `fa_IR.UTF-8` resolve here. Written right to left like Arabic
+    // (`Lang::dir`). Its plural rule has two forms, and `one` covers 0 as well as 1.
+    LangInfo { code: "fa", complete_menus: true },
     // Romanian; `ro-RO` and `ro-MD` resolve here.
     LangInfo { code: "ro", complete_menus: true },
     // Tamil; `ta-IN`, `ta-LK` and `ta_IN.UTF-8` resolve here.

@@ -335,6 +335,62 @@ fn bosnian_resolves_locales_and_preferences() {
     assert_ne!(lang_from_tag("hr-HR"), Some(bs), "Croatian is not Bosnian");
 }
 
+/// The Persian catalog parses whole: no row craft-i18n skips (a duplicate, a wrong number of
+/// plural forms, a placeholder that differs from its source text). A skipped row would show in
+/// English without failing `cargo xtask i18n-report`'s coverage count, which reads the same
+/// catalogs leniently.
+#[test]
+fn persian_catalog_parses_whole() {
+    if !needs_catalogs() {
+        return;
+    }
+    let (rows, problems) = craft_i18n::catalog::parse(app_catalog("fa"), craft_i18n::plural_forms("fa"));
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(rows.iter().any(|row| row.context == "@plural"), "the plural rows are kept");
+}
+
+/// Persian numbers: the digits, the separators, and that every set reads back. What the interface
+/// writes is `framework_i18n().format()` (see `blend_options.rs`), which is `Format::from_tag` on the
+/// system region until something sets another, so this pins both ends: the Persian format and
+/// today's default.
+#[test]
+fn persian_writes_its_own_digits_and_reads_latin_ones() {
+    use craft_i18n::Digits;
+
+    let fa = craft_i18n::Format::new(&craft_i18n::Region::from_tag("fa"), Digits::Locale);
+    assert_eq!(fa.number_ungrouped(1080.0, 0), "\u{06F1}\u{06F0}\u{06F8}\u{06F0}");
+    assert_eq!(fa.number(1234567.0, 0), "\u{06F1}\u{066C}\u{06F2}\u{06F3}\u{06F4}\u{066C}\u{06F5}\u{06F6}\u{06F7}");
+    assert_eq!(fa.number(12.5, 1), "\u{06F1}\u{06F2}\u{066B}\u{06F5}", "the Persian decimal separator");
+
+    // The default the interface writes today, and that only the choice of format differs.
+    let current = crate::i18n::framework_i18n().format();
+    let digits = current.number_ungrouped(1080.0, 0);
+    assert!(digits == "1080" || digits.chars().all(|c| !c.is_ascii_digit()), "{digits:?}");
+    let en = craft_i18n::Format::from_tag("en");
+    assert_eq!(en.number_ungrouped(1080.0, 0), "1080", "English is unchanged");
+    assert_eq!(en.number(1234.0, 0), "1,234");
+
+    // Both sets read, so a numpad's 1080 and a Persian keyboard's ۱۰۸۰ are the same number.
+    for typed in ["1080", "\u{06F1}\u{06F0}\u{06F8}\u{06F0}", "\u{0661}\u{0660}\u{0668}\u{0660}"] {
+        assert_eq!(fa.parse(typed), Ok(1080.0), "{typed:?}");
+    }
+    // And what it writes reads back, which is what a field does when it redraws a value.
+    assert_eq!(fa.parse(&fa.number_ungrouped(1080.0, 0)), Ok(1080.0));
+}
+
+#[test]
+fn persian_resolves() {
+    if !needs_catalogs() {
+        return;
+    }
+    let fa = lang("fa");
+    for tag in ["fa", "fa_IR.UTF-8", "fa-IR"] {
+        assert_eq!(lang_from_tag(tag), Some(fa), "{tag}");
+    }
+    assert_eq!(fa.name(), "فارسی", "the picker shows the language in its own script");
+    assert_eq!(fa.dir(), Dir::Rtl, "Persian reads right to left, like Arabic");
+}
+
 #[test]
 fn french_resolves() {
     if !needs_catalogs() {
@@ -350,7 +406,8 @@ fn french_resolves() {
 /// craft-i18n, now from CLDR (the crate): per language, the old rule's form index per count.
 /// Exceptions, from the spec's parity list or CLDR: Hungarian, Turkish and Georgian have two forms
 /// (their catalogs repeat the one form), Hebrew's `two` form repeats `other`
-/// ([`hebrew_counts_read_one_or_other`]), and Hindi's 0 takes the `one` form.
+/// ([`hebrew_counts_read_one_or_other`]), Hindi's and Persian's 0 take the `one` form, and
+/// Persian's 1 does too (so its `one_other` case reads 1 for the first count, as Hindi's).
 #[test]
 fn counts_pick_the_same_plural_form_as_before() {
     const MAX: u64 = u64::MAX;
@@ -378,12 +435,28 @@ fn counts_pick_the_same_plural_form_as_before() {
     ];
     let one_other = ["sv", "fi", "da", "nb", "de", "nl", "el", "az", "ta", "ur"];
     let one_other_cases = one_other.map(|code| (code, 2, &[0, 1, 2, 21, 1_000_000][..], &[1, 0, 1, 1, 1][..]));
-    for &(code, forms, counts, expected) in cases.iter().chain(one_other_cases.iter()) {
+    let fa = ("fa", 2, &[0, 1, 2, 21, 1_000_000][..], &[0, 0, 1, 1, 1][..]);
+    // Persian's 0 is `one` too, so it has its own case: `one` covers 0 and 1
+    // ([`persian_counts_read_one_or_other`]).
+    for &(code, forms, counts, expected) in cases.iter().chain(one_other_cases.iter()).chain(std::iter::once(&fa)) {
         let row: String = (0..forms).map(|i| format!("{{n}} f{i}")).collect::<Vec<_>>().join("|");
         let lang = fixture_lang(code, Box::leak(format!("@plural\t{{n}} x|{{n}} xs\t{row}\n").into_boxed_str()));
         for (&n, &index) in counts.iter().zip(expected) {
             assert_eq!(trn(lang, n, "{n} x", "{n} xs"), format!("{n} f{index}"), "{code}, {n}");
         }
+    }
+}
+
+/// Persian counts: CLDR gives `fa` two forms, and `one` covers 0 as well as 1 (Persian counted
+/// nouns take the singular after a numeral), so 0 and 1 read the same.
+#[test]
+fn persian_counts_read_one_or_other() {
+    let fa = fixture_lang("fa", "@plural\t{n} layer|{n} layers\t{n} لایه‌ها|{n} لایه\n");
+    for n in [0, 1] {
+        assert_eq!(trn(fa, n, "{n} layer", "{n} layers"), format!("{n} لایه‌ها"), "{n}");
+    }
+    for n in [2, 3, 10, 11, 20, 100, 1000, u64::MAX] {
+        assert_eq!(trn(fa, n, "{n} layer", "{n} layers"), format!("{n} لایه"), "{n}");
     }
 }
 
@@ -484,4 +557,37 @@ fn language_cache_separates_catalogs_and_keys() {
     });
     with_language(second, || assert_eq!(cache.get_or_build(1, || t("All").to_owned()), "second"));
     with_language(first, || assert_eq!(cache.get_or_build(1, || "unexpected rebuild".to_owned()), "first"));
+}
+
+/// The built-in gradient library's names (#24567) reach the Gradients panel in Farsi: the catalog's
+/// group rows and family rows, not the stored English names.
+#[test]
+fn persian_gradient_folder_names_come_from_the_catalog() {
+    if !needs_catalogs() {
+        return;
+    }
+    let fa = Lang::from_pref("fa");
+    assert_eq!(tr(fa, "Grays"), "خاکستری‌ها");
+    assert_eq!(trn(fa, 3, "Gray {n}", "Gray {n}"), "خاکستری 3");
+}
+
+/// Help's own rows reach a Farsi menu: the labels come from the catalog in the interface language,
+/// with `{app}` filled in, and a label no row covers stays English.
+#[test]
+fn persian_help_menu_labels_come_from_the_catalog() {
+    if !needs_catalogs() {
+        return;
+    }
+    let fa = Lang::from_pref("fa");
+    for (english, farsi) in [
+        ("About {app}", "درباره {app}"),
+        ("System Info…", "اطلاعات سیستم…"),
+        ("Check for Updates…", "بررسی به‌روزرسانی‌ها…"),
+        ("Search menus", "جست‌وجوی فهرست‌ها"),
+    ] {
+        assert_eq!(tr(fa, english), farsi, "{english}");
+    }
+    assert_eq!(tr(fa, "Help"), "راهنما");
+    // A label the catalog has no row for is shown as it is.
+    assert_eq!(tr(fa, "A label no catalog has"), "A label no catalog has");
 }
