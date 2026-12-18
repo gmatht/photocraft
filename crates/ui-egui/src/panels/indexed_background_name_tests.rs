@@ -1,5 +1,5 @@
 //! The Layers panel's Background row in an Indexed Color document (#16763): it reads "Index" in italics, while the
-//! stored layer name stays "Background"; other modes keep the "Background" row.
+//! stored layer name stays "Background"; other modes keep the "Background" row, shown in the interface language.
 use craft::layers::ui::tree::{LayerInfo, LayerTree};
 use serde_json::json;
 
@@ -43,4 +43,25 @@ fn an_rgb_documents_background_row_keeps_its_name() {
     let (stored, row) = background_row(&app);
     assert_eq!(row.name, stored);
     assert_eq!(stored, "Background");
+}
+
+/// The row a new document starts with reads in the interface language, and the document keeps the
+/// engine's own name, so the same file shows the same layer name in every language and actions,
+/// scripts and PSD round trips see "Background" throughout. The row is found by its traits, so a
+/// group named "Background" is left alone.
+#[test]
+fn a_background_row_reads_in_the_interface_language_and_keeps_its_stored_name() {
+    if !crate::i18n::catalogs_embedded() {
+        return;
+    }
+    let fa = crate::i18n::Lang::from_code("fa").expect("fa is registered");
+    let app = rgb_app();
+    let (stored, row) = crate::i18n::with_language(fa, || background_row(&app));
+    assert_eq!(stored, "Background", "the stored name is the engine's, in every language");
+    assert_ne!(row.name, "Background", "the row reads Persian");
+    assert!(!row.name.is_ascii(), "Persian letters: {:?}", row.name);
+
+    // English is unchanged, and a renamed layer keeps the name it was given.
+    let (_, english) = crate::i18n::with_language(crate::i18n::Lang::EN, || background_row(&app));
+    assert_eq!(english.name, "Background");
 }

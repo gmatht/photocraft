@@ -19,8 +19,10 @@ struct Language {
 /// over the shared ones, a region falling back to its language), the strings it lacks, and how
 /// many rows are kept in English (a translation that is the English text itself). It never fails
 /// on a missing translation: that string shows in English, and translators fill it in craft-i18n.
-/// Without `CRAFT_I18N_DIR` it says so and passes.
-pub fn run(root: &Path) -> Result<(), String> {
+/// `list_kept` (`--kept`) prints those kept rows first, per language, which is the list a translator
+/// works down when a language should write a word in its own script. Without `CRAFT_I18N_DIR` it
+/// says so and passes.
+pub fn run(root: &Path, list_kept: bool) -> Result<(), String> {
     let registry_path = root.join("crates/ui-egui/src/i18n.rs");
     let registry = fs::read_to_string(&registry_path).map_err(|e| format!("{}: {e}", registry_path.display()))?;
     let languages = registered_languages(&registry)?;
@@ -41,9 +43,23 @@ pub fn run(root: &Path) -> Result<(), String> {
     for language in &languages {
         let Some(lang) = i18n.from_code(&language.code).filter(|_| language.code != "en") else { continue };
         let found: BTreeSet<Key> = english_keys.iter().filter(|key| translation(&i18n, lang, key).is_some()).cloned().collect();
-        let same = english_keys.iter().filter(|key| key.context.is_empty() && translation(&i18n, lang, key) == Some(key.source.as_str())).count();
+        let same: BTreeSet<Key> = english_keys
+            .iter()
+            .filter(|key| key.context.is_empty() && translation(&i18n, lang, key) == Some(key.source.as_str()))
+            .cloned()
+            .collect();
         translations.insert(language.code.clone(), found);
         kept.insert(language.code.clone(), same);
+    }
+    if list_kept {
+        println!("Rows kept in English (the translation is the English text), by language");
+        for (code, keys) in &kept {
+            println!("{code}: {}", keys.len());
+            for key in keys {
+                println!("    {}", escape_line(&key.source));
+            }
+        }
+        println!();
     }
     print!("{}", format_report(&languages, &english_keys, &translations, &kept));
     if !problems.is_empty() {
@@ -111,6 +127,38 @@ fn source_keys(root: &Path) -> Result<BTreeSet<Key>, String> {
     let ui_commands = ui_sources.iter().find(|(path, _)| path.ends_with("menus.rs")).ok_or_else(|| "could not find crates/ui-egui/src/menus.rs".to_string())?;
     keys.extend(ui_command_keys(&ui_commands.1));
     keys.extend(engine_command_labels(&engine_sources));
+    if let Some(words) = craft_libs_words() {
+        keys.extend(words?);
+    }
+    Ok(keys)
+}
+
+/// The English words craft-libs' `words!` rows carry for the widgets PhotoCraft draws. Those are
+/// looked up by their English text unless a catalog has an `@id` row, and they live in the
+/// craft-libs source, so a report that read only this repository could not see them: a language
+/// showed 100% while the paint bar drew English. `None` when the crate is not on this machine.
+fn craft_libs_words() -> Option<Result<BTreeSet<Key>, String>> {
+    let dir = std::env::var_os("CRAFT_LIBS_DIR").filter(|d| !d.is_empty()).or_else(|| std::env::var_os("CARGO_MANIFEST_DIR"))?;
+    let crates = PathBuf::from(dir).join("crates");
+    if crates.is_dir() { Some(word_rows(&crates)) } else { None }
+}
+
+/// Every `field: "module.id" = "English"` row under `crates`, as a key with no context: a `words!`
+/// row is looked up by its English text when no `@id` row exists.
+fn word_rows(crates: &Path) -> Result<BTreeSet<Key>, String> {
+    let mut keys = BTreeSet::new();
+    for (_, source) in source_files(crates)? {
+        for line in source.lines() {
+            let line = line.trim_start();
+            let Some((_, rest)) = line.split_once(": \"") else { continue };
+            let Some((id, rest)) = rest.split_once("\" = \"") else { continue };
+            if !id.contains('.') || id.contains(' ') {
+                continue;
+            }
+            let Some((text, _)) = rest.split_once('"') else { continue };
+            keys.insert(Key { context: String::new(), source: unescape_rust_string(text) });
+        }
+    }
     Ok(keys)
 }
 
@@ -118,9 +166,12 @@ fn format_report(
     languages: &[Language],
     english_keys: &BTreeSet<Key>,
     translations: &BTreeMap<String, BTreeSet<Key>>,
-    kept: &BTreeMap<String, usize>,
+    kept: &BTreeMap<String, BTreeSet<Key>>,
 ) -> String {
-    let mut report = String::from("UI translation coverage (translated source keys / source keys; kept: translated as the English itself)\n");
+    let mut report = String::from(
+        "UI translation coverage (translated source keys / source keys; kept: translated as the English itself)\n\
+         craft-libs widget words count too (set CRAFT_LIBS_DIR to a checkout to include them)\n",
+    );
     report.push_str(&format!("{:<12} {:>12} {:>9} {:>6}\n", "language", "translated", "coverage", "kept"));
     // A registered language without a catalog in the checkout isn't a catalog with nothing in it:
     // it is listed apart and left out of the coverage.
@@ -129,7 +180,7 @@ fn format_report(
         let translated =
             if language.code == "en" { english_keys.len() } else { translations.get(&language.code).map_or(0, |keys| keys.intersection(english_keys).count()) };
         let coverage = 100.0 * translated as f64 / english_keys.len() as f64;
-        let kept = kept.get(&language.code).copied().unwrap_or(0);
+        let kept = kept.get(&language.code).map_or(0, BTreeSet::len);
         report.push_str(&format!("{:<12} {:>5}/{:<6} {:>8.2}% {:>6}\n", language.code, translated, english_keys.len(), coverage, kept));
     }
     let unresolved: Vec<&str> = languages.iter().filter(|language| !resolved(language)).map(|language| language.code.as_str()).collect();
@@ -582,10 +633,12 @@ mod tests {
             ("fr".to_string(), BTreeSet::from([Key { context: String::new(), source: "Open".into() }])),
             ("zh".to_string(), english_keys.clone()),
         ]);
-        let kept = BTreeMap::from([("fr".to_string(), 0), ("zh".to_string(), 1)]);
+        let save = Key { context: String::new(), source: "Save".into() };
+        let kept = BTreeMap::from([("fr".to_string(), BTreeSet::new()), ("zh".to_string(), BTreeSet::from([save]))]);
         assert_eq!(
             format_report(&languages, &english_keys, &translations, &kept),
             "UI translation coverage (translated source keys / source keys; kept: translated as the English itself)\n\
+             craft-libs widget words count too (set CRAFT_LIBS_DIR to a checkout to include them)\n\
              language       translated  coverage   kept\n\
              en               3/3        100.00%      0\n\
              fr               1/3         33.33%      0\n\
@@ -776,4 +829,28 @@ C";
         )];
         assert_eq!(plural_keys(&sources), BTreeSet::from([Key { context: "@plural".into(), source: "Saved {n} file|Saved {n} files".into() }]));
     }
+    /// A craft-libs `words!` row's English text is a key a language must translate, and without it the
+    /// report said "none missing" while the paint bar drew English. The row's id is not a key: it is
+    /// looked up only when a catalog carries an `@id` row, which is the catalogue author's choice.
+    #[test]
+    fn word_rows_read_the_english_text_of_scratch_widget_words() {
+        let dir = std::env::temp_dir().join(format!("photocraft-i18n-report-{}", std::process::id()));
+        let crate_dir = dir.join("crates/draw/src");
+        fs::create_dir_all(&crate_dir).expect("the scratch crate");
+        fs::write(
+            crate_dir.join("words.rs"),
+            "craft_ui::words! {\n    pub struct PaintBarWords {\n        /// The eraser's toggle.\n        erase_to_history: \"paintBar.eraseToHistory\" = \"Erase to History\";\n        opacity: \"paintBar.opacity\" = \"Opacity\";\n    }\n}\n",
+        )
+        .expect("the scratch source");
+        let keys = word_rows(&dir.join("crates")).expect("the scratch crate reads");
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(
+            keys,
+            BTreeSet::from([
+                Key { context: String::new(), source: "Erase to History".into() },
+                Key { context: String::new(), source: "Opacity".into() },
+            ])
+        );
+    }
+
 }

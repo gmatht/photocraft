@@ -344,8 +344,28 @@ fn profile_mismatch(app: &PhotocraftApp, st: &photocraft_engine::DocState) -> bo
 /// The document's name as its tab and window title show it: "© name" when File Info marks it
 /// Copyrighted, as Photoshop does (#13821).
 pub(crate) fn titled_name(app: &PhotocraftApp, st: &photocraft_engine::DocState) -> String {
-    format!("{}{}", copyright_prefix(app, st), st.doc.name)
+    format!("{}{}", copyright_prefix(app, st), shown_name(&st.doc.name))
 }
+
+/// A document's stored name as the interface shows it: "Untitled" and "Untitled-<n>", which the
+/// engine gives a new document and File > New's presets recognise, read in the interface language.
+/// Only those two forms change, so a document someone named "Untitled sketch" keeps its name, and
+/// the stored name never changes: saves, actions, scripts and the engine's own checks see
+/// "Untitled" in every language. The row a new file starts with is `panels::layers_tree`.
+fn shown_name(name: &str) -> String {
+    if name == UNTITLED {
+        return tl!("Untitled").to_string();
+    }
+    match name.strip_prefix(UNTITLED).and_then(|rest| rest.strip_prefix('-')) {
+        Some(number) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
+            format!("{}-{number}", tl!("Untitled"))
+        }
+        _ => name.to_string(),
+    }
+}
+
+/// The name the engine gives a new document, and the translation key it shows as.
+const UNTITLED: &str = "Untitled";
 
 /// "© " when File Info marks the document Copyrighted, otherwise nothing.
 pub(crate) fn copyright_prefix(app: &PhotocraftApp, st: &photocraft_engine::DocState) -> &'static str {

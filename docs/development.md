@@ -170,6 +170,14 @@ git -C ../craft-i18n checkout "$(tr -d '[:space:]' < craft-i18n.rev)"
 CRAFT_I18N_DIR="$PWD/../craft-i18n" cargo run --release -p photocraft
 ```
 
+- A binary built without `CRAFT_I18N_DIR` is English only, whatever `LANG` says: the catalogs are
+  build input, not files read at run time, so `LANG=fa ./target/debug/photocraft` stays English
+  until it is rebuilt with the variable set. Rebuilding only `ui-egui` and its dependants is
+  enough, but that is still a link of the app; to check one translation without it, run
+  `cargo xtask i18n-report` (`--kept` lists the rows still in English), which reads the checkout
+  at run time.
+- The interface follows `LANG` when `interface.language` is `auto`; an explicit saved language
+  wins, so try a fresh `PHOTOCRAFT_CONFIG_DIR` before blaming the build.
 - Use an absolute path: `crates/ui-egui/build.rs` embeds every locale with a `photocraft.tsv` (and its `common.tsv`) as `CRAFT_I18N`, read through the `craft-i18n` crate (`crates/ui-egui/src/i18n.rs`). Unset, `CRAFT_I18N` is empty and the interface is English only; a bad path is a build warning, or an error with `CRAFT_I18N_REQUIRED=1` (CI and release builds set both, through craft-common-actions' `checkout-craft-i18n`).
 - The web build embeds the same catalogs, raw: they ship inside the gzipped wasm parts (`packaging/web/package.sh`), so only the download grows with them.
 - Tests that need a translation skip with a note when `CRAFT_I18N` is empty; CI builds with it, so they run there.
@@ -467,7 +475,10 @@ the live command registry (`menus::is_live`) and rewrites [`docs/parity-checklis
 `crates/ui-egui/src/i18n.rs` registry, in stable language-code order, from the craft-i18n checkout
 `CRAFT_I18N_DIR` names (the one the build embeds; without it the report says it was skipped). Its
 English-key set is derived from UI `tl!` literals and `trn` forms, the menu catalog and UI command
-table, and menu command labels in the engine source; each key is looked up as the app does (the
+table, and menu command labels in the engine source, and — with `CRAFT_LIBS_DIR` naming a
+craft-libs checkout — the `words!` captions of the widgets PhotoCraft draws (the paint bar, the
+crop bar, shortcut keys and the rest), which live in that crate and were outside the report before,
+so a language read 100% while those panels drew English; each key is looked up as the app does (the
 `craft-i18n` crate: PhotoCraft's rows over the shared ones). After the counts and the rows kept in
 English (a translation that is the English itself) it lists, per language, the source keys it lacks
 (one line for a language with none), then any catalog rows the crate skips. A missing translation

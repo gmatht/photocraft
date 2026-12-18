@@ -84,6 +84,50 @@ no Farsi spell check (only `en_US` and `de` dictionaries are bundled); and dates
 
 [craft-i18n]: https://github.com/storytold/craft-i18n
 
+## Default layer names
+
+A new document's Background row reads in the interface language (`پس‌زمینه`) while the document
+keeps the engine's own name, `Background`: files, actions, scripts and PSD round trips see the same
+name in every language, and `Document::is_background` finds the row by its traits, not its name, so
+a group someone named "Background" is left alone (`panels/layers_tree.rs`, next to the older
+"Index" row of an Indexed Color document). Numbered defaults — `Layer 3`, `Group 2`, `Frame 1` —
+keep their stored names, because the catalog cannot place their number; translating them would mean
+formatting a name at creation and teaching every `"Layer "` prefix parse the Persian forms.
+
+A document's tab and window title show `Untitled` and `Untitled-<n>` in the interface language
+too (`canvas/tabs.rs`, `shown_name`), again keeping the stored name: `Untitled`, `Untitled-7` and
+similar are what the engine gives a new document, and `edit_menu_cmds::presets::untitled` checks
+for exactly that spelling to decide whether a document is one File > New made (Define Brush). A
+name that merely begins with the word, such as `Untitled sketch`, is left alone, and the number
+stays Latin so it remains the engine's number. Opening a template names the document from the
+engine's `Untitled` base rather than a translated one, for the same reason.
+
+## Widget words from craft-libs
+
+Panels built from craft-libs widgets (the paint bar, the layers panel's filter bar, the crop bar,
+shortcut keys, …) take their captions from the crate's `words!` tables, not from this
+repository's source. A row there is looked up **by its English text** unless a catalog also carries
+an `@id` row for it (`I18n::tid`), so a word shows in the interface language only when the
+catalog translates that exact English string.
+
+Measured 2026-12-17 over the 1,032 such ids PhotoCraft draws:
+
+| | Count |
+|---|---|
+| shown in Persian (a plain `fa` row matches the English) | 535 |
+| still English | 326 |
+| no fixed English text found (templates, constructed names) | 171 |
+
+`Erase to History` (`paintBar.eraseToHistory`) was one of the 326: `Opacity`, `Flow`, `Mode`,
+`Build-up`, `Auto Erase` and `Angle` beside it do have rows and do read Persian. Of the 326, about
+286 have no row at all, and about 31 differ from an existing row only by case or a trailing colon
+(`Tone` against `Tone:`) — matching those loosely is a wording decision, not a lookup fix.
+
+`cargo xtask i18n-report` reads only this repository's source, so it could not see these ids and
+reported `fa: none missing` while the paint bar drew English. It now also reads craft-libs'
+`words!` rows when `CRAFT_LIBS_DIR` names a checkout: `fa` then measures 3,747 of 5,535 (67.7%)
+rather than 100%, and the missing list names each English widget word to translate.
+
 ## What the web check found (2026-12-16)
 
 Checked against Farsi Photoshop tutorials written by Iranian authors and against the Farsi

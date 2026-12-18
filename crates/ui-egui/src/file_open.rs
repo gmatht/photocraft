@@ -348,7 +348,10 @@ impl PhotocraftApp {
         if !is_template(name) {
             return name.to_string();
         }
-        untitled_name(tl!("Untitled"), |n| self.session.documents().iter().any(|d| d.doc.name == n) || self.jobs.opens.iter().any(|o| o.name == n))
+        // The engine's name, untranslated: `edit_menu_cmds::presets::untitled` recognises
+        // "Untitled" and "Untitled-<n>", so a translated base would name a document the engine no
+        // longer treats as one File > New made. The tab shows it translated (`tabs::shown_name`).
+        untitled_name("Untitled", |n| self.session.documents().iter().any(|d| d.doc.name == n) || self.jobs.opens.iter().any(|o| o.name == n))
     }
 
     /// Read and open the file at `path` (see [`open_file`](Self::open_file)).

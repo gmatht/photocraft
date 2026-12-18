@@ -71,9 +71,11 @@ commands:
                   --local takes corpus/photoshop and corpus/gimp from the photocraft-corpus authoring clone
   stats [--exact] count tests and lines per crate (--exact: ask the test harness via `-- --list`)
   parity          Photoshop menu parity; rewrites docs/parity-checklist.md
-  i18n-report     report UI translation coverage, the missing strings and the rows kept in English per
+  i18n-report [--kept]
+                  report UI translation coverage, the missing strings and the rows kept in English per
                   registered language, from the craft-i18n checkout in CRAFT_I18N_DIR (the last `ci`
-                  step; it never fails, and says so when CRAFT_I18N_DIR is unset)
+                  step; it never fails, and says so when CRAFT_I18N_DIR is unset); --kept lists those
+                  rows instead of counting them
   perf [--quick] [--update-baseline] [--threshold PCT] [--bench NAME]... [--skip-build] [--reuse]
                   run the release benches, merge them by scenario id into target/perf/results.json,
                   check perf/budgets.toml and perf/baseline.json (non-zero on a broken budget or regression)
@@ -103,7 +105,7 @@ fn main() -> ExitCode {
         Some("test-corpus") => corpus::test_cmd(&rest),
         Some("stats") => stats::run(&root(), rest.contains(&"--exact")),
         Some("parity") => cmd_parity(),
-        Some("i18n-report") => cmd_i18n_report(),
+        Some("i18n-report") => cmd_i18n_report(rest.contains(&"--kept")),
         Some("perf") => perf::run(&root(), &rest),
         Some("scorecard") => scorecard::run(&root(), &rest),
         Some("version") => version::run(&root(), &rest),
@@ -177,8 +179,8 @@ fn cmd_egui_fork() -> Result<(), String> {
 }
 
 #[cfg(feature = "framework-checks")]
-fn cmd_i18n_report() -> Result<(), String> {
-    i18n_report::run(&root())
+fn cmd_i18n_report(list_kept: bool) -> Result<(), String> {
+    i18n_report::run(&root(), list_kept)
 }
 
 // An explicitly minimal xtask can still run either check when asked for it.
@@ -403,7 +405,7 @@ fn step_doctest(o: &CiOptions) -> Result<(), String> {
 
 fn step_i18n(_: &CiOptions) -> Result<(), String> {
     // Lists missing translations for the log; a missing string shows in English, so it never fails CI.
-    if let Err(e) = cmd_i18n_report() {
+    if let Err(e) = cmd_i18n_report(true) {
         eprintln!("warning: i18n report failed: {e}");
     }
     Ok(())

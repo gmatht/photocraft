@@ -43,6 +43,10 @@ pub(crate) fn blend_of(key: &str) -> Option<BlendMode> {
 }
 
 /// A document label colour as the framework's (`None` for none), matched by name.
+/// The name the engine gives a new document's Background layer, and the translation key the row
+/// shows instead. The stored name never changes, so this comparison is how the row is recognised.
+const BACKGROUND: &str = "Background";
+
 pub(crate) fn ui_label(c: LabelColor) -> Option<UiLabel> {
     Some(match c {
         LabelColor::None => return None,
@@ -403,9 +407,21 @@ impl LayerTree for PhotoLayers {
                 LayerContent::Smart(_) => LayerKind::SmartObject,
             }
         };
-        // An Indexed Color document's Background row reads "Index" in italics; the stored name stays (#16763).
+        // The row a new document starts with reads in the interface language, as a localised editor's
+        // does; the stored name stays, so files, actions and scripts are the same in every language.
+        // Only the bottom layer that has Background traits and the engine's own name is shown
+        // translated, so a group someone named "Background" is left alone; the Background row that
+        // was renamed to something else keeps that name. Only names the engine fixes are translated:
+        // "Layer 3" and "Group 2" carry a number the catalog cannot place.
         let index_row = doc.mode == ColorMode::Indexed && doc.is_background(l.id);
-        let mut info = LayerInfo::new(if index_row { tl!("Index").to_string() } else { l.name.clone() }, kind);
+        let shown = if index_row {
+            tl!("Index").to_string()
+        } else if doc.is_background(l.id) && l.name == BACKGROUND {
+            tl!("Background").to_string()
+        } else {
+            l.name.clone()
+        };
+        let mut info = LayerInfo::new(shown, kind);
         info.italic = doc.is_background(l.id);
         info.visible = l.visible;
         info.label = ui_label(l.label);

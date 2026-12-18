@@ -181,3 +181,43 @@ fn the_name_inside_other_text_is_neither_read_nor_removed() {
     assert!(packet.contains(headline), "the headline is unchanged: {packet}");
     assert_eq!(packet.matches("xmpRights:Marked").count(), 1, "only the headline's text is left: {packet}");
 }
+
+/// A new document's title reads in the interface language, while the document keeps the engine's
+/// "Untitled"/"Untitled-<n>". Only those two forms are translated, and the number stays Latin so it
+/// stays the number the engine gave it.
+#[test]
+fn an_untitled_title_reads_in_the_interface_language_and_keeps_its_stored_name() {
+    if !crate::i18n::catalogs_embedded() {
+        return;
+    }
+    let untitled = |name: Option<&str>| {
+        let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
+        let mut params = json!({"width": 40, "height": 30});
+        if let Some(name) = name {
+            params["name"] = json!(name);
+        }
+        app.run("file.new", params).unwrap();
+        app
+    };
+
+    let fa = crate::i18n::Lang::from_code("fa").expect("fa is registered");
+    let app = untitled(None);
+    let stored = app.session.documents()[0].doc.name.clone();
+    assert_eq!(stored, "Untitled", "the document keeps the engine's name");
+    let shown = crate::i18n::with_language(fa, || titled_name(&app, &app.session.documents()[0]));
+    assert_ne!(shown, "Untitled", "the title reads Persian: {shown:?}");
+    assert!(!shown.is_ascii(), "{shown:?}");
+
+    // The numbered form keeps its number, and a name of the user's own is left alone.
+    let renamed = untitled(Some("Untitled-7"));
+    let shown = crate::i18n::with_language(fa, || titled_name(&renamed, &renamed.session.documents()[0]));
+    assert!(shown.ends_with("-7"), "the engine's number stays: {shown:?}");
+    assert!(!shown.is_ascii(), "{shown:?}");
+    let sketch = untitled(Some("Untitled sketch"));
+    let shown = crate::i18n::with_language(fa, || titled_name(&sketch, &sketch.session.documents()[0]));
+    assert_eq!(shown, "Untitled sketch", "a name that only starts with the word is not translated");
+
+    // English is unchanged.
+    let shown = crate::i18n::with_language(crate::i18n::Lang::EN, || titled_name(&app, &app.session.documents()[0]));
+    assert_eq!(shown, "Untitled");
+}
