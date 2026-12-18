@@ -36,7 +36,7 @@
     <noscript>
       <p>PhotoCraft needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
     </noscript>
-    <p id="photocraft_loading_text">Loading PhotoCraft&hellip;</p>
+    <p>Loading PhotoCraft&hellip;</p>
     <p id="photocraft_stalled">This is taking longer than usual. If PhotoCraft doesn't start, its files may have failed to
       download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
       console lists what failed.</p>
@@ -46,23 +46,5 @@
     <p>Changes since the last save in this tab can't be recovered. <a href="">Reload</a> to start again.</p>
     <p id="photocraft_stopped_detail"></p>
   </div>
-  <script>
-    // The wasm app owns the real translations; this line shows before it starts. Word it in the
-    // saved interface language, or the browser's before anything is saved, for the languages the
-    // page knows (English is the markup's own). Runs before the deferred module script.
-    (function () {
-      var language = '';
-      try {
-        var prefs = JSON.parse(localStorage.getItem('photocraft.preferences') || '{}');
-        language = (prefs.interface && prefs.interface.language) || '';
-      } catch (e) {}
-      if (!language || language === 'auto') language = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-      if (String(language).toLowerCase().indexOf('fa') === 0) {
-        var text = document.getElementById('photocraft_loading_text');
-        text.textContent = 'در حال بارگذاری PhotoCraft…';
-        text.dir = 'rtl';
-      }
-    })();
-  </script>
 </body>
 </html>
