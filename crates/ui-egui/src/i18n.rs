@@ -458,8 +458,29 @@ pub(crate) fn set_context_language(ctx: &egui::Context, language: &str) -> bool 
     let changed = ctx.data(|data| data.get_temp::<Lang>(id) != Some(lang));
     if changed {
         ctx.data_mut(|data| data.insert_temp(id, lang));
+        // Numbers follow the interface language; see [`language_format`].
+        apply_language_format(framework_i18n(), lang);
     }
     changed
+}
+
+/// Applies [`language_format`] to `i18n`: numbers written through it follow `lang`, or the system
+/// region again for English.
+fn apply_language_format(i18n: &craft::i18n::I18n, lang: Lang) {
+    match language_format(lang) {
+        Some(format) => i18n.set_format(format),
+        None => i18n.reset_format(),
+    }
+}
+
+/// The number format the interface language writes with, or `None` to keep the system region.
+///
+/// English, the source language, keeps the system region: an English interface in Poland still
+/// writes `2,54 cm`. Every other language writes numbers as its own locale does, in its own
+/// digits (Persian ۱۲۳ and ٫ in a Farsi UI). Measurements, paper and dates stay the system's:
+/// only the number format changes.
+pub(crate) fn language_format(lang: Lang) -> Option<craft::i18n::Format> {
+    (lang != Lang::EN).then(|| craft::i18n::Format::new(&craft::i18n::Region::from_tag(lang.code()), craft::i18n::Digits::Locale))
 }
 
 /// Does `lang` have a catalog entry for this plain string? (English never does: it is the source.)

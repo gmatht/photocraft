@@ -62,9 +62,13 @@ check the terminology, the long help and status texts, the counted nouns and the
 - Keheh **ک** (U+06A9) and yeh **ی** (U+06CC), never the Arabic ك and ي.
 - ZWNJ (U+200C) inside compounds: لایه‌ها, بزرگ‌نمایی, قلم‌مو, جای‌گذاری.
 - Persian digits (۰۱۲۳…) and ٪ in the catalog's own text.
-- Counting placeholders are the exception: `{n}` is filled in by `craft_i18n` in ASCII digits
-  (`i18n.rs`, `trn`), so a count reads `3 لایه`. Making it Persian digits is a runtime change in
-  craft-libs, not a catalog one.
+- Numbers the interface formats through the framework's `Format` follow the interface language:
+  when it changes, `i18n::language_format` sets the format of the language's own locale in its
+  own digits, so a Farsi UI writes ۱۰۸۰, ۱٬۲۳۴ and the `٫` decimal separator. English keeps the
+  system region, as before, and measurements, paper and dates stay the system's either way.
+- Counting placeholders are still the exception: `{n}` is filled in by `craft_i18n` in ASCII
+  digits (`i18n.rs`, `trn`), so a count reads `3 لایه`. Making it Persian digits is a runtime
+  change in craft-libs, not a catalog one.
 
 ## Plurals
 

@@ -350,9 +350,9 @@ fn persian_catalog_parses_whole() {
 }
 
 /// Persian numbers: the digits, the separators, and that every set reads back. What the interface
-/// writes is `framework_i18n().format()` (see `blend_options.rs`), which is `Format::from_tag` on the
-/// system region until something sets another, so this pins both ends: the Persian format and
-/// today's default.
+/// writes is `framework_i18n().format()` (see `blend_options.rs`), which follows the interface
+/// language ([`numbers_follow_the_interface_language`]), so this pins both ends: the Persian
+/// format and the English default.
 #[test]
 fn persian_writes_its_own_digits_and_reads_latin_ones() {
     use craft_i18n::Digits;
@@ -376,6 +376,31 @@ fn persian_writes_its_own_digits_and_reads_latin_ones() {
     }
     // And what it writes reads back, which is what a field does when it redraws a value.
     assert_eq!(fa.parse(&fa.number_ungrouped(1080.0, 0)), Ok(1080.0));
+}
+
+/// Numbers follow the interface language: English keeps the system region, Farsi writes its own
+/// digits and separators, and a language whose locale uses Latin digits keeps them.
+#[test]
+fn numbers_follow_the_interface_language() {
+    assert!(language_format(Lang::EN).is_none(), "English keeps the system region");
+    let fa = language_format(Lang::from_code("fa").expect("fa is registered")).expect("Farsi has a format");
+    assert_eq!(fa.number_ungrouped(1080.0, 0), "\u{06F1}\u{06F0}\u{06F8}\u{06F0}");
+    assert_eq!(fa.number(1234567.0, 0), "\u{06F1}\u{066C}\u{06F2}\u{06F3}\u{06F4}\u{066C}\u{06F5}\u{06F6}\u{06F7}");
+    let de = language_format(Lang::from_code("de").expect("de is registered")).expect("German has a format");
+    assert_eq!(de.number_ungrouped(1234.5, 1), "1234,5", "the German decimal comma");
+}
+
+/// Applying the language to a host's i18n switches its number format, and English puts the
+/// system region back. A fresh `I18n` keeps this off the shared framework one.
+#[test]
+fn switching_the_language_switches_the_number_format() {
+    let (i18n, problems) = craft::i18n::I18n::from_owned(Vec::new(), &["en", "fa"]);
+    assert!(problems.is_empty(), "{problems:?}");
+    apply_language_format(&i18n, Lang::from_code("fa").expect("fa is registered"));
+    assert_eq!(i18n.format().number_ungrouped(1080.0, 0), "\u{06F1}\u{06F0}\u{06F8}\u{06F0}");
+    apply_language_format(&i18n, Lang::EN);
+    let system = craft::i18n::Format::new(&craft::i18n::Region::system(), craft::i18n::Digits::Locale);
+    assert_eq!(i18n.format().number_ungrouped(1080.0, 0), system.number_ungrouped(1080.0, 0), "English goes back to the system region");
 }
 
 #[test]
