@@ -722,7 +722,13 @@ pub fn styles_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
 /// The Styles folders: each style group with its styles, keyed and named by the style's name.
 fn style_folders(app: &PhotocraftApp) -> Vec<Folder> {
     let groups = &app.session.presets().styles;
-    groups.iter().map(|group| Folder::new(group.name.clone(), group.items.iter().map(|style| (style.name.clone(), style.name.clone())).collect())).collect()
+    groups
+        .iter()
+        .map(|group| {
+            Folder::new(group.name.clone(), group.items.iter().map(|style| (style.name.clone(), style.name.clone())).collect())
+                .labelled(crate::style_names::group_label(&group.name))
+        })
+        .collect()
 }
 
 /// The pick purpose of the style library files, which keeps their last folder.

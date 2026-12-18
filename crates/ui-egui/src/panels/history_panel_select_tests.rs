@@ -8,7 +8,7 @@ use craft::ui::patterns::panels::{HistoryEvent, HistoryKey};
 use craft::ui::primitives::textures::{ThumbRequest, ThumbSource};
 use serde_json::json;
 
-use super::history::{self, apply, can_delete, rows};
+use super::history::{self, apply, can_delete, rows, step_text};
 use super::*;
 
 /// New (the opening state of File › New), then New Layer, Fill, New Layer, Fill.
@@ -572,6 +572,16 @@ fn content_aware_move_step_names_are_translated_in_the_rows_only() {
     assert_eq!(icons(&english), icons(&french), "icons follow the engine name, not the shown text");
     let snapshot_names = |rows: &[(bool, String, Option<craft::behavior::IconId>)]| rows.iter().filter(|r| r.0).map(|r| r.1.clone()).collect::<Vec<_>>();
     assert!(snapshot_names(&french).contains(&"Content-Aware Move Tool".to_string()), "a user-named snapshot stays literal: {french:?}");
+}
+
+/// A built-in step name translates by exact match; a name carrying a layer or document name does not.
+#[test]
+fn built_in_step_names_translate_and_compound_names_stay() {
+    let french = crate::i18n::fixture_lang("fr", "\tCanvas Size\tTaille du canevas\n");
+    let text = crate::i18n::with_language(french, || {
+        (step_text("Canvas Size"), step_text("New Layer “Background”"), step_text("Brush Tool"))
+    });
+    assert_eq!(text, ("Taille du canevas".into(), "New Layer “Background”".into(), "Brush Tool".into()));
 }
 
 /// The cached rows are rebuilt when the language changes, so a switch does not leave the old language's text up.

@@ -965,7 +965,8 @@ fn style_presets(app: &mut PhotocraftApp) -> PresetSource<'static, String> {
 fn style_rows(inputs: &StylePresets, _: &Env) -> Vec<PresetRow<String>> {
     let mut rows = Vec::new();
     for (group, styles) in &inputs.groups {
-        rows.push(PresetRow::group(format!("group/{group}"), group.clone(), 0).count(styles.len()));
+        // The group stays keyed by its stored name; only the label it shows is translated.
+        rows.push(PresetRow::group(format!("group/{group}"), crate::style_names::group_label(group), 0).count(styles.len()));
         rows.extend(styles.iter().map(|name| PresetRow::item(name.clone(), name.clone(), 1)));
     }
     rows

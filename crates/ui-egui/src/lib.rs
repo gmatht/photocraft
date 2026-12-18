@@ -69,6 +69,7 @@ pub mod proxy;
 pub mod render_path;
 pub(crate) mod scratch_reads;
 pub mod state;
+mod style_names;
 pub mod texel_guard;
 pub mod theme;
 pub mod tone;

@@ -62,16 +62,11 @@ pub(crate) fn rows(st: &photocraft_engine::DocState, held: usize) -> Vec<History
     rows
 }
 
-/// The text a state row shows for the engine's step name `label`: the application-owned names of the Content-Aware Move
-/// tool are translated (each spelled out so `cargo xtask i18n-coverage` lists it); every other name is shown as the
-/// engine wrote it. Snapshot names are the user's own and never pass through here. It matches on the label text, so a
-/// script that passes the same `historyName` gets the translated text too.
+/// The text a state row shows for the engine's step name `label`: a built-in name the catalog knows is
+/// translated, and a name it doesn't (a user's `historyName`, or one carrying a document or layer name)
+/// is shown as the engine wrote it. Snapshot names are the user's own and never pass through here.
 pub(crate) fn step_text(label: &str) -> String {
-    match label {
-        "Content-Aware Move Tool" => tl!("Content-Aware Move Tool").to_string(),
-        "Content-Aware Move Selection" => tl!("Content-Aware Move Selection").to_string(),
-        other => other.to_string(),
-    }
+    crate::i18n::t(label).to_string()
 }
 
 /// The row shown selected: the selected snapshot, else the current state (Photoshop highlights one row). While a Type
